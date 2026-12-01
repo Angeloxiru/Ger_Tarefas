@@ -1,10 +1,11 @@
 # Padrão do relatório de performance mensal (procedimento obrigatório)
 
-Versão 1.5 de 01/12/2026. Todo pedido de "performance", "relatório", "documento" ou "PDF" mensal de um funcionário segue este procedimento, sem exceção. Ele garante os mesmos cálculos, a mesma visualização e o mesmo resumo para todos os funcionários, com o menor consumo possível de leituras no banco. Pedidos da equipe inteira ("Desempenho da Equipe", "performance da equipe") seguem o arquivo `claude/9_fechamento_equipe.md`, que usa as consultas e o gerador deste arquivo.
+Versão 1.6 de 01/12/2026. Todo pedido de "performance", "relatório", "documento" ou "PDF" mensal de um funcionário segue este procedimento, sem exceção. Ele garante os mesmos cálculos, a mesma visualização e o mesmo resumo para todos os funcionários, com o menor consumo possível de leituras no banco. Pedidos da equipe inteira ("Desempenho da Equipe", "performance da equipe") seguem o arquivo `claude/9_fechamento_equipe.md`, que usa as consultas e o gerador deste arquivo.
 
 Arquivos do padrão:
 - `2_regras_de_calculo.md`: o que calcular.
 - `4_modelo_relatorio_pdf.md`: como o PDF fica.
+- `claude/10_conferencia_recebimentos_wms.md`: conferência dos Recebimentos no WMS, perguntada antes de calcular (passo 2).
 - `claude/7_gerador_relatorio_performance.py`: o código que calcula e gera o PDF (conflitos, sobreposições, ajustes, níveis, comparação com o mês anterior). É a única forma permitida de gerar o relatório. Não reescrever, não ajustar layout à mão, não alterar o código sem pedido da gerência.
 
 ## Uso do banco: economia de leituras (obrigatório)
@@ -35,6 +36,7 @@ FROM wms_tarefas WHERE dt_aceite >= :ini AND dt_aceite < :fim GROUP BY 1 ORDER B
 SELECT MAX(data_inicio) FROM registros WHERE data_inicio >= :ini AND data_inicio < :fim;
 ```
 - Se o mês não terminou ou algum dia útil estiver claramente incompleto, avisar com os números e perguntar: cortar no último dia completo (relatório parcial), usar tudo, ou esperar. Seguir a regra 7 das Regras de cálculo.
+- Recebimentos conferidos: antes de seguir, perguntar à gerência se os Recebimentos do mês já foram conferidos no WMS, mostrando a consulta 1 do arquivo `claude/10_conferencia_recebimentos_wms.md` com as datas do mês. Sem a conferência, não calcular: entregar as consultas do arquivo 10 e esperar a importação pelo app. Se o mesmo pedido tiver vários funcionários, perguntar uma vez só.
 - A tabela `wms_importacoes` NÃO serve para conferir cobertura: o período informado por arquivo não garante que todos os dias estejam completos.
 
 ## Passo 3. Extrair os dados (sempre estas consultas, com estes nomes de coluna)
@@ -117,3 +119,4 @@ WHERE r.codigo_func = :func AND r.nome_tarefa = 'Carregamento' AND r.status IN (
 | 1.3 | 26/11/2026 | Pedidos da equipe inteira passam a seguir o arquivo 9 (Desempenho da Equipe). Q4 e Q4A com vários funcionários: um funcionário por vez. QE1 e QE2 citadas como exceções de filtro no fechamento da equipe. |
 | 1.4 | 27/11/2026 | Trocas de bateria (regra 2 v1.6): consultas Q7 e Q7A da tabela `bat_trocas` (filtro por `codigo_func` e `data_hora`), campo `baterias` no `entrada.json` (também no bloco `anterior`), trocas no resumo da conversa e `bat_trocas` na lista de tabelas que exigem filtro de funcionário e período. |
 | 1.5 | 01/12/2026 | N3 (regra 5 v1.7): até 3 alertas no mês mantém o N3; perde a partir do 4º. Só o gerador 7 (v1.4) e o texto do PDF mudaram; as consultas e o procedimento continuam iguais. |
+| 1.6 | 01/12/2026 | Regra 7 (v1.8): pergunta sobre a conferência dos Recebimentos no WMS no passo 2 (arquivo 10). Consultas do banco e gerador sem mudança. |

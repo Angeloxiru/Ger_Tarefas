@@ -547,17 +547,20 @@ Arquivos da pasta:
 |---|---|
 | `CLAUDE.md` | Guia: o que nao pode quebrar, dependencias com o app e mudancas pendentes |
 | `1_descricao_e_instrucoes.md` | Descricao e instrucoes do projeto no claude.ai |
-| `2_regras_de_calculo.md` | Regras oficiais de calculo (versao 1.7) e historico de decisoes |
+| `2_regras_de_calculo.md` | Regras oficiais de calculo (versao 1.8) e historico de decisoes |
 | `3_dicionario_de_dados.md` | Tabelas e colunas do banco |
 | `4_modelo_relatorio_pdf.md` | Modelo do PDF individual |
 | `5_como_criar_o_projeto.md` | Passo a passo para montar o projeto no claude.ai |
 | `6_padrao_relatorio_performance.md` / `7_gerador_relatorio_performance.py` | Procedimento e gerador do relatorio individual |
 | `8_rotina_conflitos_alertas.md` / `.py` | Rotina diaria (06:00) que grava conflitos e alertas |
 | `9_fechamento_equipe.md` / `9_gerador_resumo_equipe.py` | Fechamento mensal da equipe (resumo do RH, impressao e conferencia) |
+| `10_conferencia_recebimentos_wms.md` | Conferencia dos Recebimentos no WMS antes de toda performance (SQLs do WMS para achar e gerar Recebimentos faltantes) |
 
 Trocas de bateria na bonificacao (regras 1.6, de 27/11/2026): cada troca em `bat_trocas` soma `minutos_creditados` (15 min) as horas do N1 do funcionario que fez a troca, como a funcao sem meta "Troca de bateria", sem checagem de sobreposicao e sem entrar no N2. Consultas Q7 e Q7A no arquivo 6; o PDF individual mostra a linha "Troca de bateria" e a coluna na grade por dia. O item consta como `APLICADO` em `bonificacao/CLAUDE.md`.
 
 N3 Excelencia (regras 1.7, de 01/12/2026, pedido do Gestor): o funcionario perde o N3 so a partir do 4o alerta no mes; com ate 3 alertas (e N1 e N2) recebe o N3. Vale desde o fechamento de novembro/2026. Gerador 7 v1.4 e gerador 9 v1.2; o item consta como `APLICADO` em `bonificacao/CLAUDE.md`.
+
+Conferencia dos Recebimentos (regras 1.8, de 01/12/2026, pedido do Gestor): antes de rodar qualquer performance, o Claude pergunta se os Recebimentos do mes foram conferidos no WMS. O arquivo `bonificacao/10_conferencia_recebimentos_wms.md` traz o SQL do WMS que compara tarefas de Recebimento com paletes conferidos por funcionario e o SQL que gera as tarefas faltantes no formato da importacao do app (perfil ADM, aba Exp/Imp).
 
 ---
 
