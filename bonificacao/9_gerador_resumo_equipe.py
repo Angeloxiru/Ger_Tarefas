@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 GERADOR PADRÃO DO FECHAMENTO DA EQUIPE (Bonificação Logística)
+Versão 1.2 (01/12/2026): motivo do N3 "(limite: até 3)" (regra 5 v1.7: o N3 é perdido a partir do 4º alerta).
 Versão 1.1 (27/11/2026): a conferência mostra as horas das trocas de bateria (regra 2 v1.6) junto com App e WMS.
 Versão 1.0 (26/11/2026), aprovada pela gerência.
 
@@ -100,7 +101,7 @@ def motivo(r):
         abaixo = [a for a in r["n2_avaliadas"] if a[5] != "sim"]
         return "N2: abaixo da meta em " + "; ".join(f"{f} ({p} de {m} {UNIDADE.get(f, '')})" for f, h, q, p, m, ok in abaixo)
     if r["N3"] != "CONQUISTADO":
-        return f"N3: {r['alertas']} alertas no mês (limite: menos de 3)"
+        return f"N3: {r['alertas']} alertas no mês (limite: até 3)"
     return ""
 
 

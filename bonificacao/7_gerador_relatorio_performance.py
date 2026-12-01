@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 GERADOR PADRÃO DO RELATÓRIO DE PERFORMANCE MENSAL (Bonificação Logística)
+Versão 1.4 (01/12/2026): N3 com até 3 alertas no mês (perde a partir do 4º), regra 5 v1.7; texto "(limite: até 3)".
 Versão 1.3 (27/11/2026): trocas de bateria das empilhadeiras (tabela bat_trocas, consulta Q7) somam os
 minutos creditados às horas válidas do N1, como a função sem meta "Troca de bateria", sem checagem de
 sobreposição e sem entrar na produtividade do N2.
@@ -71,7 +72,7 @@ METAS = {  # função: (meta, unidade, tipo) | tipo "vol" = soma de volumes; "pa
 }
 N1_MIN_SEG = 100 * 3600          # N1: horas válidas >= 100h
 N2_MIN_SEG_FUNCAO = 3 * 3600     # N2: função com meta entra com 3h ou mais
-N3_MAX_ALERTAS = 3               # N3: menos de 3 alertas
+N3_MAX_ALERTAS = 3               # N3: até 3 alertas (perde a partir do 4º)
 RECEB_MIN_SEG = 120              # Recebimento < 2 min conta como 2 min (só tempo)
 CONFLITO_MIN_SEG = 300           # conflito: sobreposição app x WMS maior que 5 minutos
 MARGEM_SEG = 24 * 3600           # margem da consulta Q4; nenhuma tarefa do WMS pode durar isso ou mais
@@ -211,7 +212,7 @@ def calcular(cfg):
             q = qtd(f, mes[f][1], mes[f][2]); prod = q / (mes[f][0] / 3600)
             avaliadas.append((f, mes[f][0], q, prod, meta, un, prod >= meta))
     n2 = n1 and all(x[6] for x in avaliadas)
-    n3 = n1 and n2 and len(ALERTAS) < N3_MAX_ALERTAS
+    n3 = n1 and n2 and len(ALERTAS) <= N3_MAX_ALERTAS
 
     def status(ok, anterior=True):
         if not anterior: return "BLOQUEADO"
@@ -306,7 +307,7 @@ def gerar(cfg, pasta):
         falhas = [x for x in avaliadas if not x[6]]
         n2_txt = (f"{len(avaliadas)} de {len(avaliadas)} {plural(len(avaliadas), 'função', 'funções')} na meta" if not falhas else
                   "Abaixo da meta: " + "; ".join(f"{f} ({br(p)} de {m} {UN[u]})" for f, s, q, p, m, u, ok in falhas))
-    n3_txt = f"{len(ALERTAS)} {plural(len(ALERTAS), 'alerta')} no mês (limite: menos de 3)"
+    n3_txt = f"{len(ALERTAS)} {plural(len(ALERTAS), 'alerta')} no mês (limite: até 3)"
     if s3 == "BLOQUEADO": n3_txt += ". Depende do N1 e do N2"
     caixas = [("N1  Assiduidade", s1, f"{hm(total_seg)} de 100h00 exigidas"),
               ("N2  Produtividade", s2, n2_txt),

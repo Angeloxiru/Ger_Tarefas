@@ -20,7 +20,7 @@ Apura, todo mês, o desempenho de cada funcionário da logística no **Programa 
 |---|---|---|
 | N1 | Assiduidade | 100h ou mais de horas válidas no mês (app + WMS + trocas de bateria) |
 | N2 | Produtividade | Só com N1. Bater a meta em toda função com meta em que trabalhou 3h ou mais |
-| N3 | Excelência | Só com N1 e N2. Menos de 3 alertas no mês |
+| N3 | Excelência | Só com N1 e N2. Até 3 alertas no mês (perde a partir do 4º) |
 
 Valores acumulados: N1 R$ 50,00, N2 mais R$ 100,00 (total R$ 150,00), N3 mais R$ 150,00 (total R$ 300,00).
 
@@ -59,16 +59,16 @@ No projeto do claude.ai, os arquivos 6 a 9 ficam dentro de uma pasta `claude/` (
 | Arquivo | O que é | Quando mexer |
 |---|---|---|
 | `1_descricao_e_instrucoes.md` | Descrição e instruções do projeto no claude.ai | Mudou o comportamento esperado do Claude |
-| `2_regras_de_calculo.md` | **Regras oficiais de cálculo** (versão atual: 1.6, de 27/11/2026) e histórico de decisões | Qualquer mudança de regra |
+| `2_regras_de_calculo.md` | **Regras oficiais de cálculo** (versão atual: 1.7, de 01/12/2026) e histórico de decisões | Qualquer mudança de regra |
 | `3_dicionario_de_dados.md` | Tabelas e colunas do banco | Mudou o banco ou o significado de uma coluna |
-| `4_modelo_relatorio_pdf.md` | Como o PDF individual deve ficar (versão 1.3) | Mudou o visual ou o conteúdo do PDF |
+| `4_modelo_relatorio_pdf.md` | Como o PDF individual deve ficar (versão 1.4) | Mudou o visual ou o conteúdo do PDF |
 | `5_como_criar_o_projeto.md` | Passo a passo para montar o projeto no claude.ai | Mudou a configuração do projeto |
-| `6_padrao_relatorio_performance.md` | Procedimento do relatório individual, consultas Q1 a Q7, Q3A, Q4A, Q5A e Q7A (versão 1.4) | Mudou o relatório individual |
-| `7_gerador_relatorio_performance.py` | Código que gera o PDF individual (versão 1.3) | Mudou o relatório individual |
+| `6_padrao_relatorio_performance.md` | Procedimento do relatório individual, consultas Q1 a Q7, Q3A, Q4A, Q5A e Q7A (versão 1.5) | Mudou o relatório individual |
+| `7_gerador_relatorio_performance.py` | Código que gera o PDF individual (versão 1.4) | Mudou o relatório individual |
 | `8_rotina_conflitos_alertas.md` | Procedimento da rotina diária (versão 1.1) | Mudou a rotina diária |
 | `8_rotina_conflitos_alertas.py` | Script da rotina diária (versão 1.1) | Mudou a rotina diária |
-| `9_fechamento_equipe.md` | Procedimento do Desempenho da Equipe, consultas QE1 a QE3 (versão 1.1) | Mudou o fechamento |
-| `9_gerador_resumo_equipe.py` | Código do resumo do RH, impressão e conferência (versão 1.1) | Mudou o fechamento |
+| `9_fechamento_equipe.md` | Procedimento do Desempenho da Equipe, consultas QE1 a QE3 (versão 1.2) | Mudou o fechamento |
+| `9_gerador_resumo_equipe.py` | Código do resumo do RH, impressão e conferência (versão 1.2) | Mudou o fechamento |
 
 ### Arquivos que mudam sempre juntos
 
@@ -188,6 +188,7 @@ Casos sem decisão da gerência. Enquanto estiverem aqui, o Claude segue a regra
 | Data | Pedido por | Mudança | Arquivos | Status |
 |---|---|---|---|---|
 | 27/11/2026 | Gestor | Trocas de bateria das empilhadeiras: cada troca registrada na tabela `bat_trocas` (vinda do Ger_Baterias) soma 15 minutos (`minutos_creditados`) às horas do funcionário que fez a troca (`codigo_func`), contando somente para o N1 (Assiduidade). Não entra no cálculo de produtividade do N2. Usar a data e hora da troca (`data_hora`) para definir o mês. | 2 (nova regra e histórico), 3 (tabela `bat_trocas`), 4, 6 e 7 (horas do N1 e consulta da tabela), 9 (.md, se mudar o fechamento) | APLICADO 27/11/2026 (regras 1.6; detalhes decididos pela gerência no histórico do arquivo 2) |
+| 01/12/2026 | Gestor | N3 Excelência: o funcionário perde o N3 só a partir do 4º alerta no mês. Quem tem até 3 alertas (com N1 e N2) recebe o N3. Antes: menos de 3 alertas. Vale já para o fechamento de novembro/2026. | 2 (regra 5 e histórico), 4, 6, 7, 9 (.md e .py) | APLICADO 01/12/2026 (regras 1.7; pedido e aplicado na conversa) |
 
 ---
 
@@ -199,3 +200,4 @@ Casos sem decisão da gerência. Enquanto estiverem aqui, o Claude segue a regra
 | 27/11/2026 | 1.5 | Item PENDENTE: trocas de bateria (+15 min no N1), pedido pelo Gestor. Arquivo 5 com a lista completa de conhecimento |
 | 27/11/2026 | 1.5 | Seção 4: timeout vem de `tempo_maximo_min` (cadastro `tarefas`), não de `TIMEOUT_MS`; tabela `conflitos` incluída em `db/schema.sql` |
 | 27/11/2026 | 1.6 | Item das trocas de bateria APLICADO: versões dos arquivos 2 (1.6), 4 (1.3), 6 (1.4), 7 (1.3), 9 .md e .py (1.1); `bat_trocas` nas fontes de dados, nas dependências do app (seção 4), na regra de filtro do banco e nas funções sem meta |
+| 01/12/2026 | 1.7 | N3 com até 3 alertas (perde a partir do 4º), pedido do Gestor e APLICADO: versões dos arquivos 2 (1.7), 4 (1.4), 6 (1.5), 7 (1.4), 9 .md e .py (1.2); tabela de níveis da seção 1 |

@@ -1,6 +1,6 @@
 # Modelo do relatório PDF de performance
 
-Versão 1.3 de 27/11/2026, aprovada pela gerência. Este modelo é produzido pelo arquivo `claude/7_gerador_relatorio_performance.py`. O PDF deve SEMPRE ser gerado por esse código, sem montar o layout à mão e sem alterar o código. Assim, todos os funcionários recebem o mesmo cálculo e a mesma visualização.
+Versão 1.4 de 01/12/2026, aprovada pela gerência. Este modelo é produzido pelo arquivo `claude/7_gerador_relatorio_performance.py`. O PDF deve SEMPRE ser gerado por esse código, sem montar o layout à mão e sem alterar o código. Assim, todos os funcionários recebem o mesmo cálculo e a mesma visualização.
 
 ## Princípios
 - O relatório é entregue impresso ao funcionário, em preto e branco. Nada depende de cor: a diferença entre situações é feita por preenchimento preto, borda grossa, borda tracejada, símbolos (✔ ✘ – ↑ ↓) e palavras.
@@ -29,7 +29,7 @@ Toda função com menos de 3h no mês (com ou sem meta) não conta para o N2 e �
    - BLOQUEADO: caixa com borda cinza tracejada, texto cinza, "– BLOQUEADO".
    - Texto do N1: "XXhXX de 100h00 exigidas".
    - Texto do N2: "N de N funções na meta"; se alguma ficou abaixo: "Abaixo da meta: Função (produtividade de meta unidade)"; sem função avaliável: "Nenhuma função com meta com 3h ou mais"; sem N1: "Depende do N1".
-   - Texto do N3: "N alertas no mês (limite: menos de 3)"; se bloqueado, acrescenta ". Depende do N1 e do N2".
+   - Texto do N3: "N alertas no mês (limite: até 3)"; se bloqueado, acrescenta ". Depende do N1 e do N2".
    - Abaixo das caixas, em cinza: "Cada nível só pode ser conquistado se o nível anterior também for."
 4. Tabela de funções: Função | Horas | Produzido | Produtividade | Meta | Resultado contra a meta. Ordenada da função com mais horas para a com menos, com "Outras" no fim e a linha "Total de horas válidas".
    - Função com meta e 3h ou mais: barra horizontal com escala até 150% da meta e um traço vertical na meta (100%); preenchimento cinza escuro se atingiu, cinza claro se não; ao lado, "✔ 111%" ou "✘ 87%".
@@ -59,5 +59,6 @@ O relatório termina na página 2, sem bloco de observações.
 | Versão | Data | Mudança |
 |---|---|---|
 | 1.0 | 24/11/2026 | Modelo criado (5 ou mais páginas, colorido). |
+| 1.4 | 01/12/2026 | N3 (regra 5 v1.7): o N3 é perdido só a partir do 4º alerta; texto da caixa do N3 passa a "N alertas no mês (limite: até 3)". |
 | 1.3 | 27/11/2026 | Trocas de bateria (regra 2): linha "Troca de bateria" na tabela de funções (sem meta, "N trocas"), coluna na grade por dia e parcela "Trocas de bateria" na linha de horas válidas. Sem trocas no mês, o PDF fica igual ao da versão 1.2. |
 | 1.2 | 25/11/2026 | Novo layout para impressão em preto e branco em 1 folha frente e verso; caixas de níveis com ✔/✘; barra contra a meta; agrupamento "Outras" (< 3h); comparação com o mês anterior (só setas e valores); conflitos e timeouts só em totais; anomalias, WMS sem vínculo e ajuste do Recebimento fora do PDF; grade de horas por dia e função; produtividade diária em gráficos por função; sem gráfico de horas acumuladas. |

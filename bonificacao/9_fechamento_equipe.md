@@ -1,6 +1,6 @@
 # Desempenho da Equipe: fechamento mensal (procedimento obrigatório)
 
-Versão 1.1 de 27/11/2026, aprovada pela gerência. Vale sempre que a gerência pedir "rode o Desempenho da Equipe", "performance da equipe" ou qualquer resultado mensal "da equipe". Para um funcionário só, vale o arquivo 6.
+Versão 1.2 de 01/12/2026, aprovada pela gerência. Vale sempre que a gerência pedir "rode o Desempenho da Equipe", "performance da equipe" ou qualquer resultado mensal "da equipe". Para um funcionário só, vale o arquivo 6.
 
 Entregas (3 arquivos):
 - `impressao_equipe_<AAAA-MM>.pdf`: os relatórios individuais de todos, num PDF só, em ordem alfabética, cada funcionário começando numa folha nova (frente e verso). É impresso e entregue aos funcionários.
@@ -84,11 +84,12 @@ Retirada pedida depois da geração: acrescentar o crachá em `fora_do_rh` e rod
 - Linha com o número de funcionários avaliados e o total da bonificação.
 - "Funcionários por nível": nomes de cada nível ("Ninguém" quando vazio).
 - "Resultado por funcionário (ordem alfabética)": Nome | N1 | N2 | N3 (✔ conquistado verde, ✘ não conquistado vermelho, – bloqueado cinza) | Bonificação | Motivo (só o primeiro nível não conquistado; "Todos os níveis conquistados") | Nível no mês anterior (só o nível, sem valor; "sem dados" se não teve horas). Linha de total da bonificação.
-- Motivos: "N1: XXhXX de 100h00 exigidas"; "N2: abaixo da meta em Função (produtividade de meta unidade)"; "N3: N alertas no mês (limite: menos de 3)".
+- Motivos: "N1: XXhXX de 100h00 exigidas"; "N2: abaixo da meta em Função (produtividade de meta unidade)"; "N3: N alertas no mês (limite: até 3)".
 - Notas: valores dos níveis, legenda dos símbolos e que o nível do mês anterior é calculado com as regras atuais.
 
 ## Histórico
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.2 | 01/12/2026 | N3 (regra 5 v1.7): até 3 alertas mantém o N3; motivo no resumo do RH passa a "N3: N alertas no mês (limite: até 3)" (gerador 9 v1.2). |
 | 1.1 | 27/11/2026 | Trocas de bateria (regra 2 v1.6): Q7 e Q7A do arquivo 6 com `IN (...)` para todos; a conferência mostra as horas das trocas junto com App e WMS (gerador 9 v1.1). Quem entra no fechamento continua sendo definido por QE1 e QE2 (tarefas do WMS ou do app). |
 | 1.0 | 26/11/2026 | Procedimento criado: lista por QE1/QE2, Q4 e Q4A por funcionário, gerador 9 (resumo do RH, impressão única, conferência), valores N1 R$ 50, N2 +R$ 100, N3 +R$ 150, só mês completo, retirada sem menção. |
