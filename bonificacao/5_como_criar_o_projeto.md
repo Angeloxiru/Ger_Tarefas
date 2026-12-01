@@ -23,8 +23,9 @@ claude.ai > Configurações > Recursos (Capabilities) > ativar "Execução de c�
    - 8_rotina_conflitos_alertas.py (script da rotina diária)
    - 9_fechamento_equipe.md (procedimento do Desempenho da Equipe)
    - 9_gerador_resumo_equipe.py (código do resumo do RH, impressão e conferência)
+   - 10_conferencia_recebimentos_wms.md (conferência dos Recebimentos no WMS antes da performance)
    - Documento "Programa de Bonificação por Níveis" (política oficial)
-   - Os arquivos 6 a 9 ficam dentro de uma pasta `claude/` no conhecimento do projeto.
+   - Os arquivos 6 a 10 ficam dentro de uma pasta `claude/` no conhecimento do projeto.
 
 ## 4. Tarefa agendada da rotina diária
 Criar no claude.ai a tarefa agendada "Rotina diária de conflitos e alertas", todos os dias às 06:00 (Brasília), pedindo para seguir o arquivo 8_rotina_conflitos_alertas.md. Ela é a única rotina com permissão de escrita no banco (INSERT em `conflitos` e `alertas` e UPDATE de `conflitos.id_alerta`).

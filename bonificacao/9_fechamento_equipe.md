@@ -1,6 +1,6 @@
 # Desempenho da Equipe: fechamento mensal (procedimento obrigatório)
 
-Versão 1.2 de 01/12/2026, aprovada pela gerência. Vale sempre que a gerência pedir "rode o Desempenho da Equipe", "performance da equipe" ou qualquer resultado mensal "da equipe". Para um funcionário só, vale o arquivo 6.
+Versão 1.3 de 01/12/2026, aprovada pela gerência. Vale sempre que a gerência pedir "rode o Desempenho da Equipe", "performance da equipe" ou qualquer resultado mensal "da equipe". Para um funcionário só, vale o arquivo 6.
 
 Entregas (3 arquivos):
 - `impressao_equipe_<AAAA-MM>.pdf`: os relatórios individuais de todos, num PDF só, em ordem alfabética, cada funcionário começando numa folha nova (frente e verso). É impresso e entregue aos funcionários.
@@ -11,12 +11,14 @@ Arquivos do padrão:
 - `2_regras_de_calculo.md` (regra 13: quem entra, valores, mês completo, retirada do resumo).
 - `claude/6_padrao_relatorio_performance.md`: consultas Q3 a Q7A e montagem do `entrada.json` de cada funcionário.
 - `claude/7_gerador_relatorio_performance.py`: gera cada relatório individual. Copiar sem alterações.
+- `claude/10_conferencia_recebimentos_wms.md`: conferência dos Recebimentos no WMS, perguntada no passo 1.
 - `claude/9_gerador_resumo_equipe.py`: gera o resumo do RH, o PDF de impressão e a conferência a partir do resumo JSON que o gerador 7 imprime. Copiar sem alterações. Não recalcula nada.
 
 Todas as regras de economia de leituras do arquivo 6 e da regra 10 continuam valendo.
 
 ## Passo 1. Período (só mês completo)
 - O fechamento da equipe só é feito com o mês civil completo. Se o mês pedido ainda não terminou, avisar e não rodar.
+- Recebimentos conferidos: antes de qualquer consulta, perguntar à gerência se os Recebimentos do mês já foram conferidos no WMS, mostrando a consulta 1 do arquivo `claude/10_conferencia_recebimentos_wms.md` com as datas do mês. Sem a conferência, não rodar: entregar as consultas do arquivo 10 e esperar a importação pelo app.
 - Limites em UTC iguais aos do arquivo 6: :ini, :fim, :ini_m, :fim_m (margem da Q4) e os do mês anterior :ini_a, :fim_a, :ini_am, :fim_am.
 
 ## Passo 2. Quem trabalhou no mês e cobertura (QE1 e QE2, uma vez por mês)
@@ -90,6 +92,7 @@ Retirada pedida depois da geração: acrescentar o crachá em `fora_do_rh` e rod
 ## Histórico
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.3 | 01/12/2026 | Regra 13 (v1.8): pergunta sobre a conferência dos Recebimentos no WMS no passo 1 (arquivo 10). Consultas e gerador 9 sem mudança. |
 | 1.2 | 01/12/2026 | N3 (regra 5 v1.7): até 3 alertas mantém o N3; motivo no resumo do RH passa a "N3: N alertas no mês (limite: até 3)" (gerador 9 v1.2). |
 | 1.1 | 27/11/2026 | Trocas de bateria (regra 2 v1.6): Q7 e Q7A do arquivo 6 com `IN (...)` para todos; a conferência mostra as horas das trocas junto com App e WMS (gerador 9 v1.1). Quem entra no fechamento continua sendo definido por QE1 e QE2 (tarefas do WMS ou do app). |
 | 1.0 | 26/11/2026 | Procedimento criado: lista por QE1/QE2, Q4 e Q4A por funcionário, gerador 9 (resumo do RH, impressão única, conferência), valores N1 R$ 50, N2 +R$ 100, N3 +R$ 150, só mês completo, retirada sem menção. |

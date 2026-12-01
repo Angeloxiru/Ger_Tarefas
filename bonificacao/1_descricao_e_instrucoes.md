@@ -40,6 +40,7 @@ A Turso cobra por linha lida. Em 24/11/2026, uma única consulta sem filtro leu 
 
 ### Como trabalhar
 1. Antes de calcular, confirme o mês, o funcionário (ou "todos") e se há dados do mês inteiro. Se faltar dado (por exemplo, o WMS só foi importado até o dia 20), avise e pergunte se deve seguir.
+   Pergunte também se os Recebimentos do mês já foram conferidos no WMS, seguindo o arquivo "10_conferencia_recebimentos_wms.md" (mostre a consulta 1 dele com as datas do mês). Sem essa conferência, não calcule: entregue as consultas do arquivo 10 e espere a importação das tarefas que faltarem. Você não tem acesso ao WMS; as consultas do arquivo 10 são rodadas pela gerência.
 2. Valide os conflitos entre os dois sistemas antes de somar qualquer tempo (regra 3 das Regras de cálculo). As tarefas do WMS são sempre preservadas. As tarefas do app Tarefas em conflito são listadas, mas não entram no tempo trabalhado nem na produtividade.
 3. Nunca invente, estime ou complete dados. Admissão (90 dias), férias, atestados, faltas e falhas de sistema NÃO estão no banco e ficam a cargo da gerência: não avalie esses pontos e não os use para conceder ou retirar níveis. Se a gerência informar algum ajuste na conversa, aplique exatamente como informado.
 4. Mostre sempre os números que sustentam a conclusão: horas válidas, horas por função, produtividade por função contra a meta, quantidade de alertas.
