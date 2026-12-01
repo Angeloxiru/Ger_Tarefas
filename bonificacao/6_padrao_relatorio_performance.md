@@ -1,6 +1,6 @@
 # Padrão do relatório de performance mensal (procedimento obrigatório)
 
-Versão 1.4 de 27/11/2026. Todo pedido de "performance", "relatório", "documento" ou "PDF" mensal de um funcionário segue este procedimento, sem exceção. Ele garante os mesmos cálculos, a mesma visualização e o mesmo resumo para todos os funcionários, com o menor consumo possível de leituras no banco. Pedidos da equipe inteira ("Desempenho da Equipe", "performance da equipe") seguem o arquivo `claude/9_fechamento_equipe.md`, que usa as consultas e o gerador deste arquivo.
+Versão 1.5 de 01/12/2026. Todo pedido de "performance", "relatório", "documento" ou "PDF" mensal de um funcionário segue este procedimento, sem exceção. Ele garante os mesmos cálculos, a mesma visualização e o mesmo resumo para todos os funcionários, com o menor consumo possível de leituras no banco. Pedidos da equipe inteira ("Desempenho da Equipe", "performance da equipe") seguem o arquivo `claude/9_fechamento_equipe.md`, que usa as consultas e o gerador deste arquivo.
 
 Arquivos do padrão:
 - `2_regras_de_calculo.md`: o que calcular.
@@ -116,3 +116,4 @@ WHERE r.codigo_func = :func AND r.nome_tarefa = 'Carregamento' AND r.status IN (
 | 1.2 | 25/11/2026 | Novo modelo do PDF (1 folha frente e verso, preto e branco). Consultas Q3A, Q4A e Q5A do mês anterior para a comparação. Resumo da conversa passa a trazer as listas de conflitos e timeouts, anomalias e WMS sem vínculo (que saíram do PDF) e deixa de citar o ajuste do Recebimento. Aviso sobre não usar o preenchimento `pad` na Q4. |
 | 1.3 | 26/11/2026 | Pedidos da equipe inteira passam a seguir o arquivo 9 (Desempenho da Equipe). Q4 e Q4A com vários funcionários: um funcionário por vez. QE1 e QE2 citadas como exceções de filtro no fechamento da equipe. |
 | 1.4 | 27/11/2026 | Trocas de bateria (regra 2 v1.6): consultas Q7 e Q7A da tabela `bat_trocas` (filtro por `codigo_func` e `data_hora`), campo `baterias` no `entrada.json` (também no bloco `anterior`), trocas no resumo da conversa e `bat_trocas` na lista de tabelas que exigem filtro de funcionário e período. |
+| 1.5 | 01/12/2026 | N3 (regra 5 v1.7): até 3 alertas no mês mantém o N3; perde a partir do 4º. Só o gerador 7 (v1.4) e o texto do PDF mudaram; as consultas e o procedimento continuam iguais. |
