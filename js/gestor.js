@@ -96,42 +96,55 @@ const Gestor = {
     const agora = Date.now();
 
     container.innerHTML = funcionarios.map(func => {
-      let statusClasse = 'ocioso';
-      let statusTexto = 'Ocioso';
+      // Situacao vem do backend (painel_gestor): em_tarefa, ocioso (com coletor, sem tarefa) ou offline
+      let statusClasse = 'offline';
+      let statusTexto = 'Offline';
       let tempoTexto = '';
 
       if (func.tarefa_atual) {
-        const inicio = new Date(func.tarefa_atual.data_inicio).getTime();
+        const t = func.tarefa_atual;
+        const inicio = new Date(t.data_inicio).getTime();
         const diff = agora - inicio;
+        const maxMs = Number(t.tempo_maximo_min || 240) * 60000;
 
-        if (diff >= CONFIG.TIMEOUT_MS) {
+        if (diff >= maxMs) {
           statusClasse = 'timeout';
-          statusTexto = `${func.tarefa_atual.nome_tarefa} (TIMEOUT)`;
-        } else if (diff >= CONFIG.ALERTA_MS) {
+          statusTexto = `${t.nome_tarefa} (TIMEOUT)`;
+        } else if (func.alerta) {
           statusClasse = 'alerta';
-          statusTexto = `${func.tarefa_atual.nome_tarefa} (ALERTA)`;
+          statusTexto = `${t.nome_tarefa} (ALERTA)`;
         } else {
           statusClasse = 'em-andamento';
-          statusTexto = func.tarefa_atual.nome_tarefa;
+          statusTexto = t.nome_tarefa;
         }
 
         tempoTexto = Tarefas.formatarDuracao(diff);
 
-        if (func.tarefa_atual.carga) {
-          if (func.tarefa_atual.carga.nome_doca) {
-            statusTexto += ` - ${func.tarefa_atual.carga.nome_doca}`;
+        if (t.carga) {
+          if (t.carga.nome_doca) {
+            statusTexto += ` - ${t.carga.nome_doca}`;
           }
-          statusTexto += ` - ${func.tarefa_atual.carga.numero_carga}`;
-          if (func.tarefa_atual.carga.total_workers > 1) {
-            statusTexto += ` (${func.tarefa_atual.carga.total_workers} trab.)`;
+          statusTexto += ` - ${t.carga.numero_carga}`;
+          if (t.carga.total_workers > 1) {
+            statusTexto += ` (${t.carga.total_workers} trab.${t.carga.tem_ajudante ? ' + ajudante' : ''})`;
+          } else if (t.carga.tem_ajudante) {
+            statusTexto += ' (+ ajudante)';
           }
+        }
+      } else if (func.situacao === 'ocioso') {
+        statusClasse = 'ocioso';
+        statusTexto = 'Ocioso';
+        if (func.ocioso_desde) {
+          const parado = Math.max(agora - new Date(func.ocioso_desde).getTime(), 0);
+          statusTexto = `Ocioso há ${Tarefas.formatarDuracao(parado)}`;
         }
       }
 
-      const coletor = mapaColetores ? mapaColetores[String(func.codigo).trim().toUpperCase()] : null;
+      const coletorMapa = mapaColetores ? mapaColetores[String(func.codigo).trim().toUpperCase()] : null;
+      const coletor = coletorMapa || (func.coletor ? { coletor: func.coletor } : null);
 
       return `
-        <div class="card func-card" data-codigo="${func.codigo}">
+        <div class="card func-card${statusClasse === 'offline' ? ' func-offline' : ''}" data-codigo="${func.codigo}">
           <div class="status-dot ${statusClasse}"></div>
           <div class="func-info">
             <div class="func-name">${func.nome}</div>

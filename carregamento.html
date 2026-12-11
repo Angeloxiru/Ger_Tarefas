@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Tarefas">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=1.3.0">
+  <link rel="stylesheet" href="css/style.css?v=1.4.0">
 </head>
 <body>
   <div class="header">
@@ -169,8 +169,8 @@
     </div>
   </div>
 
-  <script src="js/vendor/html5-qrcode.min.js?v=1.3.0"></script>
-  <script src="js/config.js?v=1.3.0"></script>
+  <script src="js/vendor/html5-qrcode.min.js?v=1.4.0"></script>
+  <script src="js/config.js?v=1.4.0"></script>
   <script>
     (function() {
       var stored = localStorage.getItem('app_version');
@@ -183,14 +183,14 @@
       }
     })();
   </script>
-  <script src="js/db.js?v=1.3.0"></script>
-  <script src="js/backend.js?v=1.3.0"></script>
-  <script src="js/api.js?v=1.3.0"></script>
-  <script src="js/auth.js?v=1.3.0"></script>
-  <script src="js/tarefas.js?v=1.3.0"></script>
-  <script src="js/scanner.js?v=1.3.0"></script>
-  <script src="js/carregamento.js?v=1.3.0"></script>
-  <script src="js/ui.js?v=1.3.0"></script>
+  <script src="js/db.js?v=1.4.0"></script>
+  <script src="js/backend.js?v=1.4.0"></script>
+  <script src="js/api.js?v=1.4.0"></script>
+  <script src="js/auth.js?v=1.4.0"></script>
+  <script src="js/tarefas.js?v=1.4.0"></script>
+  <script src="js/scanner.js?v=1.4.0"></script>
+  <script src="js/carregamento.js?v=1.4.0"></script>
+  <script src="js/ui.js?v=1.4.0"></script>
   <script>
     let funcionario = null;
     let tarefaCarregamento = null;
@@ -331,7 +331,16 @@
     async function registrarCarga(numeroCarga, qtdVolumes, ajudante) {
       mostrarLoading(true);
 
-      // Primeiro, iniciar a tarefa
+      // 1) Confere a carga ANTES de abrir a tarefa: carga recusada nao deixa
+      //    carregamento aberto sem carga (versoes antigas travavam aqui)
+      const conferencia = await API.get({ acao: 'verificar_carga', numero_carga: numeroCarga, qtd_volumes: qtdVolumes });
+      if (!conferencia.sucesso) {
+        mostrarLoading(false);
+        mostrarMsg(conferencia.mensagem, 'error');
+        return;
+      }
+
+      // 2) Inicia a tarefa
       const resultadoTarefa = await Tarefas.iniciarTarefa(
         funcionario.codigo,
         tarefaCarregamento.id_tarefa
@@ -355,12 +364,16 @@
         ajudante
       );
 
-      mostrarLoading(false);
-
       if (!resultadoCarga.sucesso) {
+        // 3) A carga nao foi gravada: desfaz a abertura para nao ficar carregamento sem carga
+        await API.get({ acao: 'cancelar_tarefa_sem_carga', codigo_func: funcionario.codigo, id_registro: registroAtual.id_registro });
+        registroAtual = null;
+        mostrarLoading(false);
         mostrarMsg(resultadoCarga.mensagem, 'error');
         return;
       }
+
+      mostrarLoading(false);
 
       dadosCarga = {
         numero_carga: numeroCarga,
@@ -445,20 +458,31 @@
       `;
       document.getElementById('resultado-info').innerHTML = infoHtml;
 
-      // Se tem distribuicao, renderizar
-      if (dados && dados.distribuicao && dados.distribuicao.length > 1) {
+      const cont = document.getElementById('resultado-distribuicao');
+      const dist = (dados && dados.distribuicao) || [];
+      // Colegas ainda nesta carga: a parte de cada um so fecha quando todos finalizarem
+      const pendentes = (dados && dados.pendentes) || [];
+      const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+      if (pendentes.length) {
+        const meu = dist.find(d => String(d.codigo_func).toUpperCase() === String(funcionario.codigo).toUpperCase());
+        const aviso = `
+          <div class="aviso-provisorio">
+            <strong>Resultado provisório.</strong> ${pendentes.map(esc).join(', ')}
+            ${pendentes.length === 1 ? 'ainda está' : 'ainda estão'} nesta carga.
+            ${meu ? `Agora você tem ${meu.volumes_proporcionais} volumes, mas esse número vai mudar.` : ''}
+            Sua parte final é calculada quando todos finalizarem. Confira depois em "Meu dia".
+          </div>`;
+        cont.classList.remove('hidden');
+        cont.innerHTML = aviso;
+      } else if (dist.length > 1) {
         Carregamento.renderizarWorkers(
           'resultado-distribuicao',
-          dados.distribuicao.map(d => ({
-            ...d,
-            data_inicio: d.data_inicio,
-            data_fim: d.data_fim,
-            status: 'finalizada'
-          })),
+          dist.map(d => ({ ...d, data_inicio: d.data_inicio, data_fim: d.data_fim, status: 'finalizada' })),
           dadosCarga.qtd_volumes
         );
       } else {
-        document.getElementById('resultado-distribuicao').innerHTML = `
+        cont.innerHTML = `
           <div class="msg msg-success">
             Todos os ${dadosCarga.qtd_volumes} volumes atribuídos a você.
           </div>

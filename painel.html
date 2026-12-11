@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Tarefas">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=1.3.0">
+  <link rel="stylesheet" href="css/style.css?v=1.4.0">
 </head>
 <body>
   <div class="header">
@@ -43,6 +43,22 @@
         Meus Alertas
       </button>
       <div id="lista-meus-alertas" class="hidden mt-12"></div>
+
+      <button class="btn btn-outline mt-12" id="btn-meu-dia" onclick="abrirMeuDia()">
+        Meu dia
+      </button>
+    </div>
+
+    <!-- Meu dia: o que o funcionario registrou hoje no app -->
+    <div id="secao-meu-dia" class="hidden">
+      <div class="card" style="padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong style="font-size:1.1rem;">Meu dia</strong>
+          <span id="meu-dia-data" style="font-size:0.85rem;color:#666;"></span>
+        </div>
+        <div id="meu-dia-conteudo"></div>
+        <button class="btn btn-secondary mt-12" onclick="fecharMeuDia()">Voltar</button>
+      </div>
     </div>
 
     <!-- Tarefa em andamento -->
@@ -74,6 +90,9 @@
         <!-- Distribuicao de volumes entre trabalhadores -->
         <div id="workers-carga" class="hidden"></div>
 
+        <!-- Inspecao de bau (so na Conferencia; js/inspecao.js) -->
+        <div id="inspecao-bau-area" class="hidden mt-16"></div>
+
         <!-- Botao finalizar -->
         <button id="btn-finalizar" class="btn btn-danger btn-lg mt-16" onclick="finalizarTarefa()">
           Finalizar Tarefa
@@ -94,7 +113,7 @@
     </div>
   </div>
 
-  <script src="js/config.js?v=1.3.0"></script>
+  <script src="js/config.js?v=1.4.0"></script>
   <script>
     (function() {
       var stored = localStorage.getItem('app_version');
@@ -107,15 +126,16 @@
       }
     })();
   </script>
-  <script src="js/db.js?v=1.3.0"></script>
-  <script src="js/backend.js?v=1.3.0"></script>
-  <script src="js/api.js?v=1.3.0"></script>
-  <script src="js/auth.js?v=1.3.0"></script>
-  <script src="js/tarefas.js?v=1.3.0"></script>
-  <script src="js/carregamento.js?v=1.3.0"></script>
-  <script src="js/gestor.js?v=1.3.0"></script>
-  <script src="js/ui.js?v=1.3.0"></script>
-  <script src="js/coletor.js?v=1.3.0"></script>
+  <script src="js/db.js?v=1.4.0"></script>
+  <script src="js/backend.js?v=1.4.0"></script>
+  <script src="js/api.js?v=1.4.0"></script>
+  <script src="js/auth.js?v=1.4.0"></script>
+  <script src="js/tarefas.js?v=1.4.0"></script>
+  <script src="js/carregamento.js?v=1.4.0"></script>
+  <script src="js/gestor.js?v=1.4.0"></script>
+  <script src="js/ui.js?v=1.4.0"></script>
+  <script src="js/coletor.js?v=1.4.0"></script>
+  <script src="js/inspecao.js?v=1.4.0"></script>
   <script>
     let funcionario = null;
     let registroAtual = null;
@@ -289,6 +309,9 @@
         );
       }
 
+      // Conferencia: botao "Inspeção de baú" (nao mexe no tempo da tarefa)
+      Inspecao.prepararBotao('inspecao-bau-area', registro, funcionario.codigo);
+
       mostrarSecao('ativa');
     }
 
@@ -322,22 +345,71 @@
       if (resultado.dados && resultado.dados.distribuicao) {
         const dist = resultado.dados.distribuicao;
         const meuVolume = dist.find(d => d.codigo_func === funcionario.codigo);
-        if (meuVolume) {
+        const pend = resultado.dados.pendentes || [];
+        if (pend.length) {
+          alert(`Tarefa finalizada!\nResultado provisório: ${pend.join(', ')} ${pend.length === 1 ? 'ainda está' : 'ainda estão'} nesta carga.\nSua parte final é calculada quando todos finalizarem. Confira em "Meu dia".`);
+        } else if (meuVolume) {
           alert(`Tarefa finalizada!\nSeus volumes: ${meuVolume.volumes_proporcionais} (${meuVolume.percentual}%)`);
         }
       }
 
       registroAtual = null;
+      Inspecao.prepararBotao('inspecao-bau-area', null);
 
       mostrarMsg('Tarefa finalizada com sucesso!', 'success');
       await carregarTarefas();
+    }
+
+    // ===== Meu dia =====
+    function escHtml(t) {
+      return String(t === null || t === undefined ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function horaSP(iso) {
+      return iso ? new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }) : '';
+    }
+    async function abrirMeuDia() {
+      Auth.marcarAtividade();
+      mostrarSecao('meu-dia');
+      const cont = document.getElementById('meu-dia-conteudo');
+      cont.innerHTML = '<div class="loading visivel"><div class="spinner"></div><p>Carregando...</p></div>';
+      const r = await API.get({ acao: 'meu_dia', codigo_func: funcionario.codigo });
+      if (!r.sucesso) { cont.innerHTML = `<div class="msg msg-error">${escHtml(r.mensagem)}</div>`; return; }
+      const d = r.dados;
+      const [a, m, dd] = d.dia.split('-');
+      document.getElementById('meu-dia-data').textContent = `${dd}/${m}/${a}`;
+      const rotulo = { finalizada: 'Finalizada', timeout: 'Encerrada por tempo', em_andamento: 'Em andamento' };
+      const itens = d.itens.map(x => {
+        const dur = x.status === 'em_andamento' ? 'agora' : Tarefas.formatarDuracao(x.duracao_ms || 0);
+        const vol = (x.volumes_proporcionais !== null && x.volumes_proporcionais !== undefined)
+          ? ` · ${x.volumes_proporcionais} vol.${x.provisorio ? ' <span class="meudia-prov">(provisório)</span>' : ''}`
+          : '';
+        const carga = x.numero_carga ? ` · ${escHtml(x.numero_carga)}${x.nome_doca ? ' ' + escHtml(x.nome_doca) : ''}` : '';
+        return `
+          <div class="card meudia-item st-${escHtml(x.status)}">
+            <div class="meudia-linha"><span class="meudia-tarefa">${escHtml(x.nome_tarefa)}</span><span class="meudia-dur">${dur}</span></div>
+            <div class="meudia-sub">${horaSP(x.data_inicio)}${x.data_fim ? ' às ' + horaSP(x.data_fim) : ''} · ${rotulo[x.status] || escHtml(x.status)}${carga}${vol}</div>
+          </div>`;
+      }).join('');
+      cont.innerHTML = `
+        <div class="meudia-resumo">
+          <div class="card"><div class="meudia-num">${Tarefas.formatarDuracao(d.total_ms)}</div><div class="meudia-rot">Horas</div></div>
+          <div class="card"><div class="meudia-num">${d.total_tarefas}</div><div class="meudia-rot">Tarefas</div></div>
+          <div class="card"><div class="meudia-num">${d.total_volumes}</div><div class="meudia-rot">Volumes</div></div>
+        </div>
+        <div class="meudia-nota">Só o que foi registrado hoje no app Tarefas (tarefas do WMS não aparecem aqui). Tarefas em andamento não entram nos totais.</div>
+        ${itens || '<div class="card text-center"><p>Nenhuma tarefa registrada hoje.</p></div>'}`;
+    }
+    function fecharMeuDia() {
+      mostrarSecao(registroAtual ? 'ativa' : 'tarefas');
     }
 
     // Alternar secoes
     function mostrarSecao(secao) {
       document.getElementById('secao-tarefas').classList.toggle('hidden', secao !== 'tarefas');
       document.getElementById('secao-ativa').classList.toggle('hidden', secao !== 'ativa');
+      document.getElementById('secao-meu-dia').classList.toggle('hidden', secao !== 'meu-dia');
     }
+
 
     function mostrarLoading(visivel) {
       document.getElementById('loading').classList.toggle('visivel', visivel);

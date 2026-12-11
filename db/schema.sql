@@ -248,6 +248,32 @@ CREATE TABLE IF NOT EXISTS bat_baterias (
   atualizado_em        TEXT NOT NULL
 );
 
+-- ------------------------------ Inspecao de bau ------------------------------
+-- Gravada pelo app: botao "Inspeção de baú" dentro da tarefa Conferência (desde a 1.4.0).
+-- Uma linha por inspecao (todas, inclusive as sem problema). Cada pergunta tem a resposta
+-- ('OK' ou 'Problema') e a observacao (obrigatoria quando Problema, NULL quando OK).
+CREATE TABLE IF NOT EXISTS inspecoes_bau (
+  id_inspecao   TEXT PRIMARY KEY,                         -- I + aaaammddhhmmss (Brasilia) + ms + codigo
+  data_hora     TEXT NOT NULL,                            -- ISO UTC
+  codigo_func   TEXT NOT NULL COLLATE NOCASE,
+  id_registro   TEXT,                                     -- registro da Conferencia em andamento
+  placa         TEXT NOT NULL COLLATE NOCASE,             -- ABC1234 ou ABC1D23 (sem traco, maiusculas)
+  coletor       TEXT,                                     -- coletor vinculado ao aparelho (vazio no computador)
+  estrutura     TEXT NOT NULL CHECK (estrutura IN ('OK', 'Problema')),  -- Estrutura do bau
+  estrutura_obs TEXT,
+  lataria       TEXT NOT NULL CHECK (lataria IN ('OK', 'Problema')),    -- Lataria sem amassados graves, furos ou rasgos
+  lataria_obs   TEXT,
+  piso          TEXT NOT NULL CHECK (piso IN ('OK', 'Problema')),       -- Piso integro, sem buracos, rachaduras ou partes afundadas
+  piso_obs      TEXT,
+  vedacao       TEXT NOT NULL CHECK (vedacao IN ('OK', 'Problema')),    -- Bau vedado contra chuva e poeira
+  vedacao_obs   TEXT,
+  interior      TEXT NOT NULL CHECK (interior IN ('OK', 'Problema')),   -- Interior limpo, sem residuos da carga anterior
+  interior_obs  TEXT,
+  qtd_problemas INTEGER NOT NULL DEFAULT 0                -- quantas perguntas tiveram Problema (0 a 5)
+);
+CREATE INDEX IF NOT EXISTS ix_inspecoes_bau_data ON inspecoes_bau (data_hora);
+CREATE INDEX IF NOT EXISTS ix_inspecoes_bau_placa ON inspecoes_bau (placa, data_hora);
+
 -- ------------------------------ Views ------------------------------
 -- As views sao apagadas e recriadas a cada aplicacao do esquema (db/aplicar.js),
 -- para que mudancas na definicao cheguem ao banco que ja existe.
@@ -393,3 +419,13 @@ CREATE VIEW lkp_empilhadeiras AS SELECT codigo, bateria_atual, ultima_troca FROM
 
 DROP VIEW IF EXISTS lkp_baterias;
 CREATE VIEW lkp_baterias AS SELECT codigo, status, localizacao FROM bat_baterias;
+
+-- Inspecoes de bau com nome do funcionario e dia/hora de Brasilia
+DROP VIEW IF EXISTS vw_inspecoes_bau;
+CREATE VIEW vw_inspecoes_bau AS
+SELECT i.id_inspecao, date(i.data_hora, '-3 hours') AS dia, strftime('%H:%M', i.data_hora, '-3 hours') AS hora,
+       i.placa, i.codigo_func, f.nome AS nome_func, i.coletor, i.id_registro,
+       i.estrutura, i.estrutura_obs, i.lataria, i.lataria_obs, i.piso, i.piso_obs,
+       i.vedacao, i.vedacao_obs, i.interior, i.interior_obs, i.qtd_problemas, i.data_hora
+FROM inspecoes_bau i
+LEFT JOIN funcionarios f ON f.codigo = i.codigo_func;

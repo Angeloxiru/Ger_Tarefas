@@ -4,7 +4,7 @@
 const CONFIG = {
   // Versao do app no formato MAIOR.MENOR.CORRECAO (ver "Versionamento" no README).
   // Bumpar aqui, em CACHE_NAME do service-worker.js e no ?v= dos 4 HTMLs a cada deploy.
-  APP_VERSION: '1.3.0',
+  APP_VERSION: '1.4.0',
 
   // Banco de dados Turso (desde a v11 o app fala direto com o banco).
   // ATENCAO: este token da leitura e escrita no banco e fica visivel no repositorio
@@ -36,6 +36,17 @@ const CONFIG = {
 
   // Intervalo para verificar outros trabalhadores na mesma carga (15 segundos)
   INTERVALO_VERIFICAR_CARGA: 15000,
+
+  // Inspecao de bau: botao que aparece dentro destas tarefas (id_tarefa) em andamento.
+  // As perguntas sao fixas (colunas da tabela inspecoes_bau); aqui ficam so os textos.
+  INSPECAO_BAU_TAREFAS: ['T003'],   // T003 = Conferencia
+  INSPECAO_BAU_PERGUNTAS: [
+    { campo: 'estrutura', texto: 'Estrutura do baú' },
+    { campo: 'lataria',   texto: 'Lataria sem amassados graves, furos ou rasgos?' },
+    { campo: 'piso',      texto: 'Piso íntegro, sem buracos, rachaduras ou partes afundadas?' },
+    { campo: 'vedacao',   texto: 'Baú vedado contra chuva e poeira?' },
+    { campo: 'interior',  texto: 'Interior limpo, sem resíduos da carga anterior?' }
+  ],
 
   // Tempo de inatividade (sem tarefa ativa) para logout automatico: 30 minutos
   IDLE_LOGOUT_MS: 30 * 60 * 1000,

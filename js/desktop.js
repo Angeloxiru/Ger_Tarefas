@@ -7,8 +7,8 @@
 //   cracha), limite de linhas, resumo e coluna de duracao;
 // - Coletores (ADM) vira o painel em cartoes do antigo Ger_Gestao_Coletores, com historico
 //   de cada coletor ao clicar e atualizacao automatica a cada 30 s.
-// - Tempo Real: quem esta em tarefa primeiro (alertas no topo), busca por nome e
-//   atualizacao a cada 1 minuto com o horario da ultima atualizacao;
+// - Tempo Real: atualizacao a cada 1 minuto com o horario da ultima atualizacao
+//   (a ordem e a busca por nome valem tambem no coletor desde a 1.4.0);
 // - Historico pode ser baixado em Excel exatamente como filtrado na tela;
 // - Coletores: status "Conserto" (enviar/liberar pelo historico do coletor).
 // No coletor Zebra (com vinculo) nada disso e ativado: as telas continuam como antes.
@@ -49,24 +49,22 @@ const Desktop = {
   _prepararTempoReal() {
     const filtros = document.querySelector('#tab-tempo-real .gestor-filters');
     if (!filtros) return;
-    filtros.insertAdjacentHTML('beforeend', `
-      <input type="search" id="desk-busca-func" class="desk-busca" placeholder="Buscar funcionário..." autocomplete="off">
-      <span id="desk-atualizado" class="desk-atualizado-tr"></span>`);
-    document.getElementById('desk-busca-func').addEventListener('input', () => this.aplicarBusca());
+    // A busca por nome (#desk-busca-func) fica no gestor.html (coletor e computador)
+    filtros.insertAdjacentHTML('beforeend', `<span id="desk-atualizado" class="desk-atualizado-tr"></span>`);
   },
 
-  // Ordem: em tarefa primeiro (timeout, alerta e mais antigas no topo), depois ociosos por nome
+  // Ordem (coletor e computador): em tarefa primeiro (alerta e mais antigas no topo),
+  // depois ociosos (com coletor) e por ultimo offline, cada grupo por nome.
+  // O alerta vem do backend (fracao do tempo maximo de cada tarefa).
   ordenarFuncionarios(lista) {
-    const agora = Date.now();
     const peso = f => {
-      if (!f.tarefa_atual) return 0;
-      const ms = agora - new Date(f.tarefa_atual.data_inicio).getTime();
-      return ms >= CONFIG.TIMEOUT_MS ? 3 : ms >= CONFIG.ALERTA_MS ? 2 : 1;
+      if (f.tarefa_atual) return f.alerta ? 3 : 2;
+      return f.situacao === 'ocioso' ? 1 : 0;
     };
     return lista.slice().sort((a, b) => {
       const pa = peso(a), pb = peso(b);
       if (pa !== pb) return pb - pa;
-      if (pa > 0) return new Date(a.tarefa_atual.data_inicio) - new Date(b.tarefa_atual.data_inicio);
+      if (pa >= 2) return new Date(a.tarefa_atual.data_inicio) - new Date(b.tarefa_atual.data_inicio);
       return String(a.nome).localeCompare(String(b.nome), 'pt-BR');
     });
   },

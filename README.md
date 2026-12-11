@@ -45,6 +45,7 @@ Ger_Tarefas/
 │   ├── coletor.js          # Vinculo do aparelho, retirada/devolucao do coletor
 │   ├── adm.js              # Telas do ADM: coletores, irregularidades, exportacao
 │   ├── desktop.js          # Modo computador: layout largo, painel de coletores, filtros do historico
+│   ├── inspecao.js         # Inspecao de bau (botao dentro da Conferencia), desde a 1.4.0
 │   ├── tarefas.js, carregamento.js, gestor.js, scanner.js, ui.js
 │   └── vendor/             # html5-qrcode (leitor de QR) e SheetJS (gera .xlsx)
 │
@@ -55,7 +56,7 @@ Ger_Tarefas/
 │
 ├── scripts/rotinas.js      # Rotinas agendadas (timeout, alerta 6h, limpeza)
 ├── .github/workflows/rotinas.yml  # Agenda das rotinas no GitHub Actions (a cada 30 min)
-├── testes/                 # Banco Turso simulado + teste de ponta a ponta
+├── testes/                 # Banco Turso simulado + testes de ponta a ponta (geral e 1.4.0)
 ├── bonificacao/            # Projeto de bonificacao da logistica (regras, procedimentos e geradores usados pelo Claude)
 │   └── CLAUDE.md           # Guia do projeto: comece por aqui
 ├── manifest.json, service-worker.js, icon-192.png, icon-512.png
@@ -100,6 +101,7 @@ de Brasilia: `data_inicio >= '2026-11-23T03:00:00Z' AND data_inicio < '2026-11-2
 | `alertas` | Alertas registrados pelo gestor |
 | `coletores_log` | Retiradas e devolucoes. **Apagado apos 7 dias** |
 | `ocorrencias` | Irregularidades dos coletores (antigo `registro_diario`). **Apagadas apos 45 dias** |
+| `inspecoes_bau` | Inspecoes de bau feitas dentro da Conferencia (desde a 1.4.0). Ver "Inspecao de bau" abaixo |
 | `conflitos` | Tarefas do app em conflito com o WMS. Gravada so pela rotina diaria da bonificacao (ver `bonificacao/`). Criada direto no banco em 25/11/2026; definicao incluida em `db/schema.sql` em 27/11/2026 (identica a do banco) |
 
 ### Tarefas do outro app (WMS), importadas pelo ADM
@@ -136,6 +138,29 @@ troca, o Apps Script envia uma copia para este banco; se o envio falhar, uma rot
 - No app, as trocas aparecem no **Historico** (tarefa "Troca de bateria (N03)", 15 min) e no
   **Raio X** (tarefa "Troca de bateria"). No computador, o filtro de tarefa tem a opcao "Troca de bateria".
 
+### Inspecao de bau (gravada pelo app, desde a 1.4.0)
+Uma linha por inspecao, **todas** (inclusive as sem problema). Ainda nao ha tela de consulta no app:
+consulte pelo console do Turso (ex.: `SELECT * FROM vw_inspecoes_bau WHERE qtd_problemas > 0 ORDER BY data_hora DESC`).
+
+| Coluna | Conteudo |
+|---|---|
+| `id_inspecao` | `I` + aaaammddhhmmss (Brasilia) + milissegundos + codigo do funcionario |
+| `data_hora` | Quando a inspecao foi gravada (UTC) |
+| `codigo_func` | Quem fez a inspecao |
+| `id_registro` | Registro da Conferencia em andamento quando a inspecao foi feita |
+| `placa` | Placa do veiculo, sem traco e em maiusculas: `ABC1234` ou Mercosul `ABC1D23` (validada na tela e no `js/backend.js`) |
+| `coletor` | Coletor vinculado ao aparelho (vazio no computador) |
+| `estrutura`, `lataria`, `piso`, `vedacao`, `interior` | Resposta de cada pergunta: `OK` ou `Problema` |
+| `estrutura_obs` ... `interior_obs` | Observacao do problema (obrigatoria quando `Problema`, vazia quando `OK`) |
+| `qtd_problemas` | Quantas perguntas tiveram `Problema` (0 a 5) |
+
+Perguntas (textos em `js/config.js`, `INSPECAO_BAU_PERGUNTAS`; as colunas sao fixas):
+1. Estrutura do baú (`estrutura`)
+2. Lataria sem amassados graves, furos ou rasgos? (`lataria`)
+3. Piso íntegro, sem buracos, rachaduras ou partes afundadas? (`piso`)
+4. Baú vedado contra chuva e poeira? (`vedacao`)
+5. Interior limpo, sem resíduos da carga anterior? (`interior`)
+
 ### Views
 | View | Uso |
 |---|---|
@@ -148,6 +173,7 @@ troca, o Apps Script envia uma copia para este banco; se o envio falhar, uma rot
 | `vw_wms_resumo_dia` | Por dia, funcionario e tarefa: quantidade, itens, enderecos e tempo de execucao |
 | `lkp_tarefas_wms` | Nomes de tarefa do WMS e quantidade (para filtros) |
 | `vw_bat_trocas`, `vw_bat_minutos_dia` | Trocas com nome e dia; minutos creditados por funcionario e dia |
+| `vw_inspecoes_bau` | Inspecoes de bau com nome do funcionario, dia e hora de Brasilia |
 | `vw_bat_consumo_empilhadeira`, `vw_bat_desempenho_bateria` | Trocas e media de horas por empilhadeira / por bateria |
 | `lkp_empilhadeiras`, `lkp_baterias` | Listas de empilhadeiras e baterias |
 
@@ -217,7 +243,11 @@ do antigo Apps Script.
 | `listar_tarefas`, `status_funcionario` | Tarefas ativas; tarefa aberta (ja encerra por timeout se venceu) |
 | `iniciar_tarefa`, `finalizar_tarefa` | Inicia/finaliza; no carregamento calcula e grava a distribuicao de volumes |
 | `verificar_doca`, `registrar_carga`, `workers_carga`, `distribuicao_carga` | Fluxo de carregamento |
-| `painel_gestor`, `historico`, `raiox` | Painel do gestor (`historico` aceita `tarefas` e `limite`) |
+| `verificar_carga` | Confere a carga (formato e "carga de outro dia") **antes** de abrir o carregamento (1.4.0) |
+| `cancelar_tarefa_sem_carga` | Desfaz o carregamento recem-aberto se a carga nao foi gravada (so apaga registro aberto, da propria pessoa, de tarefa com carga e sem carga) (1.4.0) |
+| `meu_dia` | Tarefas do proprio funcionario hoje (Brasilia), com totais e volume provisorio marcado (1.4.0) |
+| `registrar_inspecao_bau` | Grava uma inspecao de bau (placa validada, 5 respostas, observacao obrigatoria em `Problema`) (1.4.0) |
+| `painel_gestor`, `historico`, `raiox` | Painel do gestor (`historico` aceita `tarefas` e `limite`). `painel_gestor` devolve `situacao` (em_tarefa, ocioso, offline), `alerta`, `ocioso_desde`, `coletor` e `tem_ajudante` (1.4.0) |
 | `registrar_alerta`, `listar_alertas` | Alertas |
 | `cadastrar_funcionario`, `cadastrar_tarefa` | Cadastros pelo app (opcional; o padrao e o console) |
 | `coletor_status`, `coletor_registrar`, `coletor_assumir`, `coletor_evento`, `coletor_lista` | Controle de coletor |
@@ -265,11 +295,33 @@ O painel destaca as tarefas de carregamento (com botao grande e destaque) separa
 2. Cronometro inicia, tela mostra tarefa ativa
 3. Clica "Finalizar" -> registra data_fim, volta ao painel
 
+### Inspecao de bau (dentro da Conferencia, desde a 1.4.0)
+Com a **Conferencia** em andamento (tarefas listadas em `CONFIG.INSPECAO_BAU_TAREFAS`, hoje `T003`)
+aparece o botao laranja **Inspeção de baú**, no coletor do funcionario e na aba Tarefas do gestor.
+O tempo da Conferencia continua contando normalmente; a inspecao nao abre nem fecha tarefa.
+1. Tela cheia por cima do painel: digita a **placa**. O app tira traco/espaco, poe em maiusculas e so aceita
+   `ABC1234` ou Mercosul `ABC1D23`.
+2. **Uma pergunta por tela**, sem rolar, com botoes grandes (uso com luva): **OK** ou **Problema**. **Voltar**
+   retorna a pergunta anterior.
+3. **Problema** abre o campo de observacao, **obrigatorio**, e so segue depois de preenchido.
+4. Depois da 5a pergunta a inspecao e gravada em `inspecoes_bau` e aparece o resumo (placa e quantos problemas).
+   Se a gravacao falhar, as respostas ficam na tela com **Tentar de novo**. Pode fazer varias inspecoes na mesma Conferencia.
+
+### Meu dia (funcionario, desde a 1.4.0)
+Botao **Meu dia** no painel: lista o que a pessoa registrou hoje no app (tarefa, horario, situacao, doca/carga e
+volumes) e soma horas, tarefas e volumes das tarefas encerradas (finalizadas e por tempo, mais trocas de bateria).
+Carregamento com colega ainda na carga aparece com o volume marcado **(provisório)**. Tarefas do WMS nao aparecem.
+
 ### Tarefa de carregamento (4 etapas)
 1. **Doca**: Escaneia QRcode da doca (ou digita). Sistema valida na aba Docas e mostra o nome
-2. **Carga**: Escaneia QRcode da carga (formato: `NUMERO|VOLUMES`, ex: `C350|410`). Toggle "Ajudante?" disponivel (desativado por padrao)
+2. **Carga**: Escaneia QRcode da carga (formato: `NUMERO|VOLUMES`, ex: `C350|410`). Toggle "Ajudante?" disponivel (desativado por padrao).
+   Desde a 1.4.0 a carga e **conferida antes** de abrir a tarefa (`verificar_carga`): carga recusada (ex.: lida em
+   outro dia) nao deixa carregamento aberto sem carga, e a pessoa pode ler a carga certa em seguida. Se mesmo assim a
+   carga nao for gravada, o carregamento recem-aberto e desfeito (`cancelar_tarefa_sem_carga`).
 3. **Andamento**: Cronometro + info da doca/carga + distribuicao de volumes em tempo real
-4. **Resultado**: Resumo final com distribuicao proporcional
+4. **Resultado**: Resumo final com distribuicao proporcional. Desde a 1.4.0, se algum colega **ainda esta na carga**,
+   a tela mostra **Resultado provisório** com o nome de quem falta: a parte de cada um so fecha quando todos
+   finalizarem (confira em "Meu dia").
 
 ### Distribuicao de volumes (multiplos workers)
 Quando mais de um funcionario trabalha na mesma carga:
@@ -377,7 +429,12 @@ Workers com timeout sao excluidos da distribuicao de volumes — apenas quem fin
 
 ## Painel do gestor (5 abas; ADM tem mais 3)
 
-1. **Tempo Real**: Lista de funcionarios com status (ocioso/em andamento/alerta/timeout), filtros por tarefa e status, mostra doca e carga quando aplicavel
+1. **Tempo Real**: Lista de funcionarios com status, filtros por tarefa e status, busca por nome (coletor e computador), mostra doca e carga quando aplicavel. Desde a 1.4.0:
+   - **Ocioso** = sem tarefa e **com coletor em seu nome**, com "Ocioso ha X" (desde o fim da ultima tarefa de hoje ou a retirada do coletor, o que for mais recente).
+   - **Offline** = sem tarefa e sem coletor (contador e filtro proprios, cartao apagado, no fim da lista).
+   - **Alerta** pelo tempo maximo de cada tarefa: a tarefa entra em ALERTA ao atingir **75%** do `tempo_maximo_min` (Carregamento 300 min = 3h45; Balanca 60 min = 45 min; demais 240 min = 3h). Constante `ALERTA_FRACAO` em `js/backend.js`. O cronometro do funcionario continua com o aviso fixo de 3h.
+   - Carga com ajudante mostra **+ ajudante** (ex.: `C350 (2 trab. + ajudante)`).
+   - Ordem nos dois modos: em tarefa (alertas e mais antigas no topo), ociosos e offline, cada grupo por nome.
 2. **Tarefas**: Mesmo painel do funcionario (Carregamento em destaque + Outras Tarefas) — gestores tambem executam tarefas
 3. **Historico**: Filtro por data + Todos/Individual (scan QRcode do funcionario). Tabela com nome do funcionario, tarefa, doca, carga, volumes proporcionais e status
 4. **Alertas**: Registrar alertas para funcionarios (scan do cracha + exibe nome do funcionario + descricao) e visualizar alertas recentes
@@ -487,7 +544,10 @@ carga lida duas vezes no mesmo registro fica so uma vez.
 ### Testes
 ```bash
 node --no-warnings testes/e2e.test.js
+node --no-warnings testes/e2e-1.4.test.js
 ```
+O segundo cobre as novidades da 1.4.0 (carga conferida antes, resultado provisorio, Meu dia, inspecao de bau e
+Tempo Real com ocioso/offline). Com `SHOTS=<pasta>` os dois salvam prints das telas.
 Sobe um banco Turso simulado (`testes/turso-local.js`, SQLite do Node 22+) e percorre o fluxo
 completo no Chromium (Playwright): vinculo, retirada, tarefa, carregamento, assumir coletor,
 devolucao, ADM e exportacao.
@@ -565,6 +625,37 @@ Conferencia dos Recebimentos (regras 1.8, de 01/12/2026, pedido do Gestor): ante
 ---
 
 ## Historico de versoes
+
+### 1.4.0 - Carga conferida antes, Meu dia, inspecao de bau e Tempo Real com offline
+
+Funcionario:
+- **Carregamento**: a carga e conferida antes de abrir a tarefa (`verificar_carga`). Antes, uma carga recusada
+  (ex.: QR de outro dia) deixava o carregamento aberto sem carga e a pessoa ficava presa em "Voce ja tem uma tarefa
+  em andamento" (no banco havia 13 carregamentos sem carga desde 01/11/2026). Se a carga falhar depois de abrir, o
+  registro e desfeito (`cancelar_tarefa_sem_carga`).
+- **Resultado provisorio**: ao finalizar com colega ainda na carga, o resultado avisa quem falta e que a parte
+  final sai quando todos finalizarem (antes mostrava um numero que depois mudava sem aviso).
+- **Meu dia**: tarefas, horas e volumes do dia do proprio funcionario.
+- **Inspecao de bau** na Conferencia: placa validada + 5 perguntas OK/Problema, uma por tela, botoes grandes,
+  observacao obrigatoria no Problema. Grava todas as inspecoes na tabela nova `inspecoes_bau`.
+
+Gestor (Tempo Real):
+- **Ocioso** so quem esta com coletor e sem tarefa (com "Ocioso ha X"); os demais ficam **Offline** (contador,
+  filtro e cartao proprios).
+- **Alerta** a partir de 75% do tempo maximo de cada tarefa (antes 3h fixas: a Balanca, de 60 min, caia em
+  timeout sem nunca acender o alerta).
+- **+ ajudante** na carga e **busca por nome tambem no coletor**. O filtro "Timeout" saiu da lista (o backend ja
+  encerra a tarefa vencida antes de montar o painel); entrou "Offline".
+
+Banco: tabela `inspecoes_bau` (indices por data e por placa) e view `vw_inspecoes_bau`, aplicadas no Turso em
+11/12/2026 (so `CREATE TABLE/INDEX IF NOT EXISTS` e a view nova; nada existente foi alterado).
+
+Bonificacao: nenhuma regra mudou. Efeito nos dados: deixam de surgir carregamentos sem carga (horas com volume
+zero no Carregamento). Anotado em `bonificacao/CLAUDE.md`.
+
+**Arquivos:** `js/backend.js`, `js/inspecao.js` (novo), `js/gestor.js`, `js/desktop.js`, `js/config.js`,
+`css/style.css`, 4 HTMLs (`?v=1.4.0`), `service-worker.js`,
+`db/schema.sql`, `testes/e2e-1.4.test.js` (novo), `bonificacao/CLAUDE.md`, `README.md`.
 
 ### 1.3.0 - Trocas de bateria das empilhadeiras
 
