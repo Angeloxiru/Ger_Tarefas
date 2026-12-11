@@ -99,6 +99,8 @@ A bonificação lê os dados que o app grava. Mudanças nestes pontos do app mud
 | Importação do WMS | processo de importação para `wms_tarefas` | Horas, produtividade e conflitos. Mês com importação incompleta não fecha (regras 7 e 13). Recebimentos faltantes são conferidos e gerados pelo arquivo 10 |
 | Índices de `codigo_func` com `dt_aceite`, `data_inicio`, `data_alerta` e `data_hora` (`bat_trocas`) | `db/schema.sql` | Custo das leituras na Turso (regra 10). Não remover |
 
+> App 1.4.0 (11/12/2026), sem mudança de regra: o carregamento só é aberto depois que a carga é conferida (`verificar_carga`), e um carregamento recém-aberto cuja carga não foi gravada é apagado (`cancelar_tarefa_sem_carga`, só registro aberto, sem carga, da própria pessoa). Com isso deixam de surgir carregamentos sem carga (horas com volume zero no Carregamento, anomalia "Carga sem volume"). Os 13 que já existem desde 01/11/2026 continuam no banco. A tabela nova `inspecoes_bau` não é usada pela bonificação.
+
 > A tabela `conflitos` foi criada direto no banco em 25/11/2026 pela rotina diária. Desde 27/11/2026 a definição dela está também em `db/schema.sql` (idêntica à do banco). Ao mudar a estrutura, atualize os dois e o arquivo 3.
 
 ---
@@ -204,3 +206,4 @@ Casos sem decisão da gerência. Enquanto estiverem aqui, o Claude segue a regra
 | 27/11/2026 | 1.6 | Item das trocas de bateria APLICADO: versões dos arquivos 2 (1.6), 4 (1.3), 6 (1.4), 7 (1.3), 9 .md e .py (1.1); `bat_trocas` nas fontes de dados, nas dependências do app (seção 4), na regra de filtro do banco e nas funções sem meta |
 | 01/12/2026 | 1.7 | N3 com até 3 alertas (perde a partir do 4º), pedido do Gestor e APLICADO: versões dos arquivos 2 (1.7), 4 (1.4), 6 (1.5), 7 (1.4), 9 .md e .py (1.2); tabela de níveis da seção 1 |
 | 01/12/2026 | 1.8 | Conferência dos Recebimentos no WMS, pedido do Gestor e APLICADO: novo arquivo 10 na tabela de arquivos e na seção 4; versões dos arquivos 2 (1.8), 6 (1.6), 9 .md (1.3) |
+| 11/12/2026 | 1.8 | Seção 4: nota sobre o app 1.4.0 (carga conferida antes de abrir o carregamento; sem mudança de regra) |

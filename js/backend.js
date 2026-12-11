@@ -13,7 +13,10 @@
   const VERSAO = 'turso-1';
   const TZ = 'America/Sao_Paulo';
   const OFFSET = '-03:00';               // Brasil sem horario de verao desde 2019
-  const ALERTA_PAINEL_MS = 3 * 60 * 60 * 1000;
+  // Tempo Real do gestor: a tarefa entra em ALERTA ao atingir esta fracao do tempo maximo
+  // dela (tarefas.tempo_maximo_min). Ex.: 0.75 de 240 min = 3h; Balanca (60 min) = 45 min.
+  const ALERTA_FRACAO = 0.75;
+  const limiteAlertaMs = maxMin => Number(maxMin || 240) * 60000 * ALERTA_FRACAO;
 
   // ============================ Datas ============================
 
@@ -221,8 +224,15 @@
       return resultado;
     }
 
-    const dist = await calcularDistribuicao(ctx.numero_carga, ctx.qtd_volumes);
+    const linhas = await linhasDaCarga(ctx.numero_carga);
+    const dist = await calcularDistribuicao(ctx.numero_carga, ctx.qtd_volumes, linhas);
     resultado.dados.distribuicao = dist;
+    // Colegas ainda trabalhando nesta carga: a parte de cada um ainda vai mudar
+    const pendentes = {};
+    linhas.filter(l => l.status === 'em_andamento' && cod(l.codigo_func) !== codigo)
+      .forEach(l => { pendentes[cod(l.codigo_func)] = l.nome_func || l.codigo_func; });
+    resultado.dados.pendentes = Object.values(pendentes);
+    resultado.dados.provisorio = resultado.dados.pendentes.length > 0;
     if (recalcular) await salvarDistribuicao(ctx.numero_carga, dist);
     return resultado;
   }
@@ -356,20 +366,12 @@
     const qtd = parseInt(p.qtd_volumes, 10);
     if (!codigo || !idRegistro || !numero || !qtd) return erro('Dados incompletos para registrar carga.');
 
-    const [existente, dia] = await DB.varias([
-      ['SELECT 1 FROM cargas WHERE id_registro = ?', [idRegistro]],
-      ['SELECT MIN(data_leitura) AS primeira FROM cargas WHERE numero_carga = ?', [numero]]
-    ]);
+    const existente = await DB.query('SELECT 1 FROM cargas WHERE id_registro = ?', [idRegistro]);
     if (existente.length) return erro('Este registro já tem uma carga associada.');
 
     const agora = new Date();
-    if (dia[0] && dia[0].primeira) {
-      const diaOriginal = diaSP(new Date(dia[0].primeira));
-      if (diaOriginal !== diaSP(agora)) {
-        const [a, m, d] = diaOriginal.split('-');
-        return erro(`Carga ${numero} foi registrada em ${d}/${m}/${a}. Verifique o QRcode — cargas não passam de um dia para o outro.`);
-      }
-    }
+    const problema = await problemaDaCarga(numero, agora);
+    if (problema) return erro(problema);
 
     try {
       await DB.executar(
@@ -390,6 +392,46 @@
         ? `Carga registrada. ${total} trabalhadores nesta carga. Volumes serão distribuídos proporcionalmente.`
         : 'Carga registrada com sucesso.'
     };
+  }
+
+  // Carga lida em outro dia nao pode ser usada (cargas nao passam de um dia para o outro).
+  // Devolve o texto do erro ou null se a carga pode ser registrada hoje.
+  async function problemaDaCarga(numero, agora) {
+    const dia = await DB.query('SELECT MIN(data_leitura) AS primeira FROM cargas WHERE numero_carga = ?', [numero]);
+    if (dia[0] && dia[0].primeira) {
+      const diaOriginal = diaSP(new Date(dia[0].primeira));
+      if (diaOriginal !== diaSP(agora || new Date())) {
+        const [a, m, d] = diaOriginal.split('-');
+        return `Carga ${numero} foi registrada em ${d}/${m}/${a}. Verifique o QRcode — cargas não passam de um dia para o outro.`;
+      }
+    }
+    return null;
+  }
+
+  // Confere a carga ANTES de abrir a tarefa de carregamento (evita carregamento aberto sem carga)
+  async function verificarCarga(p) {
+    const numero = String(p.numero_carga || '').trim();
+    const qtd = parseInt(p.qtd_volumes, 10);
+    if (!numero || !(qtd > 0)) return erro('Dados da carga incompletos. Use CARGA|VOLUMES (ex: C350|410).');
+    const problema = await problemaDaCarga(numero);
+    if (problema) return erro(problema);
+    return { sucesso: true, dados: { numero_carga: numero, qtd_volumes: qtd } };
+  }
+
+  // Desfaz a abertura de um carregamento quando a carga nao pode ser gravada.
+  // So apaga se o registro e da pessoa, esta aberto, e de tarefa com carga e ainda nao tem carga.
+  async function cancelarTarefaSemCarga(p) {
+    const codigo = cod(p.codigo_func);
+    const idRegistro = String(p.id_registro || '').trim();
+    if (!codigo || !idRegistro) return erro('Dados incompletos.');
+    const r = await DB.executar(`
+      DELETE FROM registros
+      WHERE id_registro = ? AND codigo_func = ? AND status = 'em_andamento'
+        AND id_tarefa IN (SELECT id_tarefa FROM tarefas WHERE usa_qrcode_carga = 1)
+        AND NOT EXISTS (SELECT 1 FROM cargas c WHERE c.id_registro = registros.id_registro)
+      RETURNING id_registro`, [idRegistro, codigo]);
+    if (!r.linhas.length) return erro('Nada a cancelar.');
+    return { sucesso: true, dados: { id_registro: idRegistro }, mensagem: 'Carregamento cancelado.' };
   }
 
   async function workersCarga(p) {
@@ -452,37 +494,68 @@
     const [linhas, tarefas] = await DB.varias([[`
       SELECT f.codigo, f.nome, f.cargo, f.perfil,
              r.id_registro, r.id_tarefa, r.nome_tarefa, r.data_inicio,
+             COALESCE(t.tempo_maximo_min, 240) AS tempo_maximo_min, t.usa_qrcode_carga,
              c.numero_carga, c.qtd_volumes, d.nome AS nome_doca,
-             (SELECT COUNT(*) FROM cargas x WHERE x.numero_carga = c.numero_carga) AS total_workers
+             (SELECT COUNT(*) FROM cargas x WHERE x.numero_carga = c.numero_carga) AS total_workers,
+             (SELECT MAX(x.ajudante) FROM cargas x WHERE x.numero_carga = c.numero_carga) AS tem_ajudante,
+             col.coletor, col.desde AS coletor_desde,
+             (SELECT MAX(x.data_fim) FROM registros x WHERE x.codigo_func = f.codigo AND x.status <> 'em_andamento'
+                AND x.data_inicio >= ?) AS ultimo_fim
       FROM funcionarios f
       LEFT JOIN registros r ON r.codigo_func = f.codigo AND r.status = 'em_andamento'
+      LEFT JOIN tarefas t ON t.id_tarefa = r.id_tarefa
       LEFT JOIN cargas c ON c.id = (SELECT MIN(x.id) FROM cargas x WHERE x.id_registro = r.id_registro)
       LEFT JOIN docas d ON d.codigo = c.doca
+      LEFT JOIN coletores col ON col.coletor = (SELECT MIN(y.coletor) FROM coletores y WHERE y.responsavel = f.codigo)
       WHERE f.ativo = 1
-      ORDER BY f.rowid`, []],
+      ORDER BY f.rowid`, [inicioDiaUTC(diaSP(new Date()))]],
       ['SELECT id_tarefa, nome, usa_qrcode_carga, tempo_maximo_min FROM tarefas WHERE ativa = 1 ORDER BY id_tarefa', []]
     ]);
 
+    // Situacao de cada pessoa:
+    // - em_tarefa: tem tarefa aberta;
+    // - ocioso: sem tarefa e com um coletor em seu nome (desde = fim da ultima tarefa de hoje
+    //   ou a retirada do coletor, o que for mais recente);
+    // - offline: sem tarefa e sem coletor.
     const agora = Date.now();
-    let ativos = 0, ociosos = 0, alertas = 0;
+    let ativos = 0, ociosos = 0, offline = 0, alertas = 0;
     const funcionarios = [];
     for (const l of linhas) {
-      const func = { codigo: l.codigo, nome: l.nome, cargo: l.cargo, perfil: l.perfil, tarefa_atual: null };
+      const func = {
+        codigo: l.codigo, nome: l.nome, cargo: l.cargo, perfil: l.perfil, tarefa_atual: null,
+        coletor: l.coletor || null, situacao: 'offline', alerta: false, ocioso_desde: null
+      };
       if (l.id_registro) {
-        func.tarefa_atual = { id_registro: l.id_registro, id_tarefa: l.id_tarefa, nome_tarefa: l.nome_tarefa, data_inicio: l.data_inicio };
+        const limite = limiteAlertaMs(l.tempo_maximo_min);
+        func.situacao = 'em_tarefa';
+        func.alerta = agora - ms(l.data_inicio) >= limite;
+        func.tarefa_atual = {
+          id_registro: l.id_registro, id_tarefa: l.id_tarefa, nome_tarefa: l.nome_tarefa, data_inicio: l.data_inicio,
+          tempo_maximo_min: Number(l.tempo_maximo_min), limite_alerta_ms: limite,
+          usa_carga: bool(l.usa_qrcode_carga)
+        };
         if (l.numero_carga !== null) {
-          func.tarefa_atual.carga = { numero_carga: l.numero_carga, qtd_volumes: l.qtd_volumes, nome_doca: l.nome_doca || '', total_workers: Number(l.total_workers) || 1 };
+          func.tarefa_atual.carga = {
+            numero_carga: l.numero_carga, qtd_volumes: l.qtd_volumes, nome_doca: l.nome_doca || '',
+            total_workers: Number(l.total_workers) || 1, tem_ajudante: bool(l.tem_ajudante)
+          };
         }
         ativos++;
-        if (agora - ms(l.data_inicio) >= ALERTA_PAINEL_MS) alertas++;
-      } else {
+        if (func.alerta) alertas++;
+      } else if (l.coletor) {
+        func.situacao = 'ocioso';
+        const desde = [l.coletor_desde, l.ultimo_fim].filter(Boolean).sort().pop();
+        func.ocioso_desde = desde || null;
         ociosos++;
+      } else {
+        offline++;
       }
 
       if (p.filtro_status) {
-        if (p.filtro_status === 'ocioso' && func.tarefa_atual) continue;
+        if (p.filtro_status === 'ocioso' && func.situacao !== 'ocioso') continue;
+        if (p.filtro_status === 'offline' && func.situacao !== 'offline') continue;
         if (p.filtro_status === 'em_andamento' && !func.tarefa_atual) continue;
-        if (p.filtro_status === 'alerta' && (!func.tarefa_atual || agora - ms(func.tarefa_atual.data_inicio) < ALERTA_PAINEL_MS)) continue;
+        if (p.filtro_status === 'alerta' && !func.alerta) continue;
       }
       if (p.filtro_tarefa && (!func.tarefa_atual || func.tarefa_atual.id_tarefa !== p.filtro_tarefa)) continue;
       funcionarios.push(func);
@@ -491,7 +564,7 @@
     return {
       sucesso: true,
       dados: {
-        total: linhas.length, ativos, ociosos, alertas, funcionarios,
+        total: linhas.length, ativos, ociosos, offline, alertas, funcionarios,
         tarefas: tarefas.map(t => Object.assign(t, { usa_qrcode_carga: bool(t.usa_qrcode_carga) }))
       }
     };
@@ -537,6 +610,85 @@
       volumes_proporcionais: r.volumes_proporcionais, nome_doca: r.nome_doca || null
     }));
     return { sucesso: true, dados: saida };
+  }
+
+  // "Meu dia" do funcionario: tudo o que ele registrou hoje (Brasilia) no app.
+  // Carregamento com colega ainda na carga vem marcado como provisorio (o volume vai mudar).
+  async function meuDia(p) {
+    const codigo = cod(p.codigo_func);
+    if (!codigo) return erro('Código do funcionário não informado.');
+    const hoje = diaSP(new Date());
+    const r = await historico({ data_inicio: hoje, data_fim: hoje, funcionarios: codigo, limite: 500 });
+    if (!r.sucesso) return r;
+    const cargas = [...new Set(r.dados.filter(x => x.numero_carga !== null && x.numero_carga !== undefined).map(x => String(x.numero_carga)))];
+    const abertas = new Set();
+    if (cargas.length) {
+      const a = await DB.query(`
+        SELECT DISTINCT c.numero_carga FROM cargas c JOIN registros r ON r.id_registro = c.id_registro
+        WHERE r.status = 'em_andamento' AND c.numero_carga IN (${cargas.map(() => '?').join(',')})`, cargas);
+      a.forEach(x => abertas.add(String(x.numero_carga)));
+    }
+    const itens = r.dados.slice().sort((a, b) => (a.data_inicio < b.data_inicio ? -1 : 1)).map(x => Object.assign(x, {
+      duracao_ms: x.data_fim ? Math.max(ms(x.data_fim) - ms(x.data_inicio), 0) : null,
+      provisorio: x.status !== 'em_andamento' && x.numero_carga !== null && x.numero_carga !== undefined && abertas.has(String(x.numero_carga))
+    }));
+    const encerrados = itens.filter(x => x.status !== 'em_andamento');
+    return {
+      sucesso: true,
+      dados: {
+        dia: hoje, itens,
+        total_ms: encerrados.reduce((s, x) => s + (x.duracao_ms || 0), 0),
+        total_tarefas: encerrados.length,
+        total_volumes: encerrados.reduce((s, x) => s + (Number(x.volumes_proporcionais) || 0), 0)
+      }
+    };
+  }
+
+  // ---------- Inspecao de bau (botao dentro da Conferencia) ----------
+  // Campos fixos (colunas da tabela inspecoes_bau). Os textos das perguntas ficam em js/config.js.
+  const CAMPOS_INSPECAO = ['estrutura', 'lataria', 'piso', 'vedacao', 'interior'];
+  const RE_PLACA = /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/;     // ABC1234 ou Mercosul ABC1D23
+  const normalizarPlaca = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+  // p.respostas: JSON { estrutura: {resposta:'OK'|'Problema', obs:''}, ... }
+  async function registrarInspecaoBau(p) {
+    const codigo = cod(p.codigo_func);
+    const idRegistro = String(p.id_registro || '').trim();
+    const placa = normalizarPlaca(p.placa);
+    if (!codigo) return erro('Código do funcionário não informado.');
+    if (!RE_PLACA.test(placa)) return erro('Placa inválida. Use ABC1234 ou ABC1D23.');
+    let resp = p.respostas;
+    if (typeof resp === 'string') { try { resp = JSON.parse(resp); } catch (e) { resp = null; } }
+    if (!resp || typeof resp !== 'object') return erro('Respostas da inspeção não informadas.');
+
+    const valores = {};
+    let problemas = 0;
+    for (const c of CAMPOS_INSPECAO) {
+      const item = resp[c] || {};
+      const r = item.resposta === 'OK' ? 'OK' : item.resposta === 'Problema' ? 'Problema' : '';
+      if (!r) return erro('Responda todas as perguntas da inspeção.');
+      const obs = String(item.obs || '').trim();
+      if (r === 'Problema' && !obs) return erro('Descreva o problema encontrado.');
+      if (r === 'Problema') problemas++;
+      valores[c] = r;
+      valores[c + '_obs'] = r === 'Problema' ? obs.slice(0, 500) : null;
+    }
+    if (idRegistro) {
+      const reg = await DB.query('SELECT 1 FROM registros WHERE id_registro = ? AND codigo_func = ?', [idRegistro, codigo]);
+      if (!reg.length) return erro('Tarefa da inspeção não encontrada.');
+    }
+    const agora = new Date();
+    const id = 'I' + carimboSP(agora) + String(agora.getMilliseconds()).padStart(3, '0') + codigo;
+    const cols = ['id_inspecao', 'data_hora', 'codigo_func', 'id_registro', 'placa', 'coletor']
+      .concat(...CAMPOS_INSPECAO.map(c => [c, c + '_obs']), ['qtd_problemas']);
+    const args = [id, agora.toISOString(), codigo, idRegistro || null, placa, String(p.coletor || '').trim() || null]
+      .concat(...CAMPOS_INSPECAO.map(c => [valores[c], valores[c + '_obs']]), [problemas]);
+    await DB.executar(`INSERT INTO inspecoes_bau (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, args);
+    return {
+      sucesso: true,
+      dados: { id_inspecao: id, placa, qtd_problemas: problemas },
+      mensagem: problemas ? `Inspeção da placa ${placa} gravada com ${problemas} problema(s).` : `Inspeção da placa ${placa} gravada: tudo OK.`
+    };
   }
 
   // ---------- Trocas de bateria (tabela bat_trocas, enviada pelo Ger_Baterias) ----------
@@ -1028,6 +1180,10 @@
     registrar_carga: registrarCarga,
     workers_carga: workersCarga,
     distribuicao_carga: distribuicaoCarga,
+    verificar_carga: verificarCarga,
+    cancelar_tarefa_sem_carga: cancelarTarefaSemCarga,
+    meu_dia: meuDia,
+    registrar_inspecao_bau: registrarInspecaoBau,
     verificar_doca: verificarDoca,
     painel_gestor: painelGestor,
     historico,

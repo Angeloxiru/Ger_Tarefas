@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Tarefas">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=1.3.0">
+  <link rel="stylesheet" href="css/style.css?v=1.4.0">
 </head>
 <body>
   <div class="header">
@@ -91,11 +91,12 @@
         </select>
         <select id="filtro-status" onchange="atualizarPainel()">
           <option value="">Todos os status</option>
-          <option value="ocioso">Ocioso</option>
           <option value="em_andamento">Em andamento</option>
           <option value="alerta">Em alerta</option>
-          <option value="timeout">Timeout</option>
+          <option value="ocioso">Ocioso (com coletor)</option>
+          <option value="offline">Offline</option>
         </select>
+        <input type="search" id="desk-busca-func" class="desk-busca gestor-busca" placeholder="Buscar funcionário..." autocomplete="off">
       </div>
 
       <div class="card" style="display:flex;gap:12px;justify-content:space-around;text-align:center;">
@@ -110,6 +111,10 @@
         <div>
           <div id="total-ociosos" style="font-size:1.5rem;font-weight:700;color:#9ca3af;">-</div>
           <div style="font-size:0.75rem;color:#666;">Ociosos</div>
+        </div>
+        <div>
+          <div id="total-offline" style="font-size:1.5rem;font-weight:700;color:#cbd5e1;">-</div>
+          <div style="font-size:0.75rem;color:#666;">Offline</div>
         </div>
         <div>
           <div id="total-alertas" style="font-size:1.5rem;font-weight:700;color:#ef4444;">-</div>
@@ -165,6 +170,9 @@
           </div>
 
           <div id="gestor-workers-carga" class="hidden"></div>
+
+          <!-- Inspecao de bau (so na Conferencia; js/inspecao.js) -->
+          <div id="gestor-inspecao-bau-area" class="hidden mt-16"></div>
 
           <button id="gestor-btn-finalizar" class="btn btn-danger btn-lg mt-16" onclick="gestorFinalizarTarefa()">
             Finalizar Tarefa
@@ -303,8 +311,8 @@
     </div>
   </div>
 
-  <script src="js/vendor/html5-qrcode.min.js?v=1.3.0"></script>
-  <script src="js/config.js?v=1.3.0"></script>
+  <script src="js/vendor/html5-qrcode.min.js?v=1.4.0"></script>
+  <script src="js/config.js?v=1.4.0"></script>
   <script>
     (function() {
       var stored = localStorage.getItem('app_version');
@@ -317,18 +325,19 @@
       }
     })();
   </script>
-  <script src="js/db.js?v=1.3.0"></script>
-  <script src="js/backend.js?v=1.3.0"></script>
-  <script src="js/api.js?v=1.3.0"></script>
-  <script src="js/auth.js?v=1.3.0"></script>
-  <script src="js/scanner.js?v=1.3.0"></script>
-  <script src="js/tarefas.js?v=1.3.0"></script>
-  <script src="js/carregamento.js?v=1.3.0"></script>
-  <script src="js/gestor.js?v=1.3.0"></script>
-  <script src="js/ui.js?v=1.3.0"></script>
-  <script src="js/coletor.js?v=1.3.0"></script>
-  <script src="js/adm.js?v=1.3.0"></script>
-  <script src="js/desktop.js?v=1.3.0"></script>
+  <script src="js/db.js?v=1.4.0"></script>
+  <script src="js/backend.js?v=1.4.0"></script>
+  <script src="js/api.js?v=1.4.0"></script>
+  <script src="js/auth.js?v=1.4.0"></script>
+  <script src="js/scanner.js?v=1.4.0"></script>
+  <script src="js/tarefas.js?v=1.4.0"></script>
+  <script src="js/carregamento.js?v=1.4.0"></script>
+  <script src="js/gestor.js?v=1.4.0"></script>
+  <script src="js/ui.js?v=1.4.0"></script>
+  <script src="js/coletor.js?v=1.4.0"></script>
+  <script src="js/inspecao.js?v=1.4.0"></script>
+  <script src="js/adm.js?v=1.4.0"></script>
+  <script src="js/desktop.js?v=1.4.0"></script>
   <script>
     let funcionario = null;
     let gestorRegistroAtual = null;
@@ -348,6 +357,9 @@
 
       // Computador (sem coletor vinculado): layout largo e recursos extras (js/desktop.js)
       Desktop.iniciar();
+
+      // Busca por nome no Tempo Real (coletor e computador)
+      document.getElementById('desk-busca-func').addEventListener('input', () => Desktop.aplicarBusca());
 
       const hoje = new Date();
       const mesPassado = new Date(hoje);
@@ -388,6 +400,7 @@
       document.getElementById('total-func').textContent = dados.total || 0;
       document.getElementById('total-ativos').textContent = dados.ativos || 0;
       document.getElementById('total-ociosos').textContent = dados.ociosos || 0;
+      document.getElementById('total-offline').textContent = dados.offline || 0;
       document.getElementById('total-alertas').textContent = dados.alertas || 0;
 
       const filtroTarefa = document.getElementById('filtro-tarefa');
@@ -404,12 +417,12 @@
       let mapaColetores = {};
       try { mapaColetores = await Coletor.mapaEmUso(); } catch (e) {}
 
+      // Em tarefa primeiro (alertas no topo), depois ociosos e por ultimo offline
+      Gestor.renderizarFuncionarios('lista-funcionarios', Desktop.ordenarFuncionarios(dados.funcionarios), mapaColetores);
       if (Desktop.ativo) {
-        // Computador: em tarefa primeiro, busca por nome e horario da atualizacao
-        Gestor.renderizarFuncionarios('lista-funcionarios', Desktop.ordenarFuncionarios(dados.funcionarios), mapaColetores);
-        Desktop.aposAtualizarTempoReal();
+        Desktop.aposAtualizarTempoReal();   // computador: horario da atualizacao + busca
       } else {
-        Gestor.renderizarFuncionarios('lista-funcionarios', dados.funcionarios, mapaColetores);
+        Desktop.aplicarBusca();             // coletor: busca por nome
       }
     }
 
@@ -529,6 +542,8 @@
         document.getElementById('gestor-carga-info').classList.add('hidden');
       }
 
+      Inspecao.prepararBotao('gestor-inspecao-bau-area', registro, funcionario.codigo);
+
       document.getElementById('gestor-secao-tarefas').classList.add('hidden');
       document.getElementById('gestor-secao-ativa').classList.remove('hidden');
     }
@@ -559,12 +574,16 @@
       if (resultado.dados && resultado.dados.distribuicao) {
         const dist = resultado.dados.distribuicao;
         const meuVolume = dist.find(d => d.codigo_func === funcionario.codigo);
-        if (meuVolume) {
+        const pend = resultado.dados.pendentes || [];
+        if (pend.length) {
+          alert(`Tarefa finalizada!\nResultado provisório: ${pend.join(', ')} ${pend.length === 1 ? 'ainda está' : 'ainda estão'} nesta carga.\nSua parte final é calculada quando todos finalizarem.`);
+        } else if (meuVolume) {
           alert(`Tarefa finalizada!\nSeus volumes: ${meuVolume.volumes_proporcionais} (${meuVolume.percentual}%)`);
         }
       }
 
       gestorRegistroAtual = null;
+      Inspecao.prepararBotao('gestor-inspecao-bau-area', null);
       mostrarMsg('Tarefa finalizada com sucesso!', 'success');
       await gestorCarregarTarefas();
     }
